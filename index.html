@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Credit Card Fraud Detection System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; background: #f3f5f9; color: #222; }
+  header { background: #1f3a6e; color: #fff; padding: 14px 24px; font-size: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  #whoami { font-size: 14px; }
+  #logout_btn { margin-left: 10px; padding: 5px 12px; border: 1px solid #fff; background: none; color: #fff; border-radius: 4px; cursor: pointer; }
+  .login-wrap { max-width: 800px; margin: 40px auto; padding: 0 16px; display: flex; gap: 20px; flex-wrap: wrap; }
+  .login-card { flex: 1; min-width: 280px; }
+  .hint { font-size: 13px; color: #666; margin-top: 0; }
+  nav { background: #fff; border-bottom: 1px solid #d5dbe6; display: flex; flex-wrap: wrap; }
+  nav button { border: 0; background: none; padding: 14px 22px; font-size: 15px; cursor: pointer; }
+  nav button.active { border-bottom: 3px solid #1f3a6e; font-weight: bold; color: #1f3a6e; }
+  main { max-width: 950px; margin: 20px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 8px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  h3 { margin-top: 0; }
+  label { display: block; margin: 10px 0 4px; font-size: 14px; }
+  input, select { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #b9c2d3; border-radius: 4px; }
+  button.btn { margin-top: 14px; padding: 9px 18px; border: 0; border-radius: 4px; background: #1f3a6e; color: #fff; cursor: pointer; }
+  button.green { background: #2e8b57; } button.red { background: #c0392b; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px; border-bottom: 1px solid #e3e7ef; text-align: left; }
+  th { background: #eef1f7; }
+  .tag { padding: 3px 8px; border-radius: 10px; font-size: 12px; color: #fff; }
+  .APPROVE, .FALSE_POSITIVE, .GENUINE { background: #2e8b57; }
+  .HOLD_FOR_VERIFICATION, .PENDING { background: #e69500; }
+  .DECLINE, .CONFIRMED_FRAUD, .NOT_GENUINE { background: #c0392b; }
+  .msg { padding: 12px; border-radius: 6px; margin-top: 14px; }
+  .msg.ok { background: #e3f4ea; } .msg.err { background: #fbe4e1; } .msg.warn { background: #fff1d6; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .stat { flex: 1; min-width: 140px; background: #eef1f7; border-radius: 8px; padding: 12px; text-align: center; }
+  .stat b { display: block; font-size: 24px; color: #1f3a6e; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <span>Credit Card Fraud Detection System</span>
+  <span id="whoami" class="hidden"><span id="who_text"></span> <button id="logout_btn" onclick="logout()">Logout</button></span>
+</header>
+
+<!-- LOGIN -->
+<div id="loginView">
+  <div class="login-wrap">
+    <div class="card login-card">
+      <h3>User Login</h3>
+      <p class="hint">Submit transactions and view alerts. Any ID works.</p>
+      <label>User ID</label>
+      <input id="u_id" autocomplete="off" maxlength="20" placeholder="e.g. aarav01" onkeydown="if(event.key==='Enter')loginUser()">
+      <button class="btn" onclick="loginUser()">Login as User</button>
+      <div id="u_msg"></div>
+    </div>
+    <div class="card login-card">
+      <h3>Admin Login</h3>
+      <p class="hint">Fraud analyst, watchlist and analysis. Password required.</p>
+      <label>Admin password</label>
+      <input id="a_pw" type="password" autocomplete="off" placeholder="Enter admin password" onkeydown="if(event.key==='Enter')loginAdmin()">
+      <button class="btn" onclick="loginAdmin()">Login as Admin</button>
+      <div id="a_msg"></div>
+    </div>
+  </div>
+</div>
+
+<div id="appView" class="hidden">
+<nav>
+  <button data-tab="merchant" data-role="user">Submit Transaction</button>
+  <button data-tab="holder" data-role="user">My Alerts</button>
+  <button data-tab="analyst" data-role="admin">Fraud Analyst</button>
+  <button data-tab="watch" data-role="admin">Watchlist</button>
+  <button data-tab="reports" data-role="admin">Analysis</button>
+</nav>
+<main>
+
+<!-- MERCHANT -->
+<section id="merchant">
+  <div class="card">
+    <h3>Submit Transaction</h3>
+    <label>Card Number (16 digits)</label><input id="m_card" autocomplete="off" inputmode="numeric" maxlength="16" placeholder="16 digits">
+    <label>Amount (Rs.)</label><input id="m_amount" type="number" min="1" autocomplete="off">
+    <label>Merchant ID (3-15 letters/digits)</label><input id="m_merchant" autocomplete="off" maxlength="15">
+    <label>Location (city)</label><input id="m_location" autocomplete="off">
+    <label>Country</label><input id="m_country" autocomplete="off" maxlength="40" placeholder="e.g. India">
+    <label>Transaction Type</label>
+    <select id="m_type"><option value="">-- select --</option><option>POS</option><option>ONLINE</option><option>ATM</option></select>
+    <button class="btn" onclick="submitTxn()">Submit</button>
+    <div id="m_result"></div>
+  </div>
+</section>
+
+<!-- ANALYST -->
+<section id="analyst" class="hidden">
+  <div class="card">
+    <h3>Suspicious Cases (highest risk first)</h3>
+    <table id="alerttable"></table>
+  </div>
+  <div class="card hidden" id="casebox"></div>
+</section>
+
+<!-- CARDHOLDER -->
+<section id="holder" class="hidden">
+  <div class="card">
+    <h3>Cardholder Alerts</h3>
+    <label>Your card number (16 digits)</label><input id="h_card" autocomplete="off" inputmode="numeric" maxlength="16" placeholder="16 digits">
+    <button class="btn" onclick="loadNotifs()">View Alerts</button>
+    <div id="h_list"></div>
+  </div>
+</section>
+
+<!-- WATCHLIST -->
+<section id="watch" class="hidden">
+  <div class="card">
+    <h3>Add to Suspicious Watchlist</h3>
+    <label>Type</label>
+    <select id="w_kind"><option value="">-- select --</option><option value="CARD">Card number</option><option value="MERCHANT">Merchant ID</option><option value="ACCOUNT">Account number</option></select>
+    <label>Value <span id="w_hint" style="color:#666;font-size:12px">(select a type first)</span></label><input id="w_value" autocomplete="off" disabled>
+    <label>Reason (optional)</label><input id="w_reason" autocomplete="off">
+    <button class="btn" onclick="addWatch()">Add</button>
+    <div id="w_msg"></div>
+  </div>
+  <div class="card">
+    <h3>Watchlist</h3>
+    <p style="font-size:13px;color:#666">Any transaction that involves a listed card, merchant or account is flagged for review.</p>
+    <table id="watchtable"></table>
+  </div>
+</section>
+
+<!-- ANALYSIS -->
+<section id="reports" class="hidden">
+  <div class="card">
+    <h3>Analysis</h3>
+    <div class="stats" id="stats"></div>
+    <div class="stats" id="stats2"></div>
+  </div>
+  <div class="card">
+    <h3>Transaction Log (latest 50)</h3>
+    <table id="txntable"></table>
+  </div>
+</section>
+
+</main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tag = s => s ? `<span class="tag ${esc(s)}">${esc(s.replace(/_/g," "))}</span>` : "";
+
+// ---------- login session (kept for this browser tab only)
+let session = null;   // {token, role, id}
+const store = {
+  get() { try { return JSON.parse(sessionStorage.getItem("fds_session")); } catch (e) { return null; } },
+  set(v) { try { v ? sessionStorage.setItem("fds_session", JSON.stringify(v)) : sessionStorage.removeItem("fds_session"); } catch (e) {} }
+};
+
+async function api(path, method = "GET", body) {
+  const headers = {"Content-Type": "application/json"};
+  if (session) headers["X-Token"] = session.token;
+  const r = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json();
+  if (r.status === 401 && session && !path.startsWith("/api/login")) { showLogin(); }
+  if (!r.ok) throw new Error(data.error || "Error");
+  return data;
+}
+
+function showLogin() {
+  session = null; store.set(null);
+  $("appView").classList.add("hidden"); $("whoami").classList.add("hidden");
+  $("loginView").classList.remove("hidden");
+  ["u_id","a_pw"].forEach(i => $(i).value = ""); $("u_msg").innerHTML = ""; $("a_msg").innerHTML = "";
+}
+function enterApp(s) {
+  session = s; store.set(s);
+  $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
+  $("whoami").classList.remove("hidden");
+  $("who_text").textContent = s.role === "admin" ? "Admin" : "User: " + s.id;
+  const mine = [...document.querySelectorAll("nav button")].filter(b => b.dataset.role === s.role);
+  document.querySelectorAll("nav button").forEach(b => b.classList.add("hidden"));
+  mine.forEach(b => b.classList.remove("hidden"));
+  mine[0].click();
+}
+async function loginUser() {
+  try { enterApp(await api("/api/login/user", "POST", { user_id: $("u_id").value })); }
+  catch (e) { $("u_msg").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+async function loginAdmin() {
+  try { enterApp(await api("/api/login/admin", "POST", { password: $("a_pw").value })); }
+  catch (e) { $("a_msg").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; $("a_pw").value = ""; }
+}
+async function logout() {
+  try { await api("/api/logout", "POST", {}); } catch (e) {}
+  showLogin();
+}
+
+// ---------- tabs
+const TABS = ["merchant","analyst","holder","watch","reports"];
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  TABS.forEach(t => $(t).classList.toggle("hidden", t !== b.dataset.tab));
+  if (b.dataset.tab === "analyst") loadAlerts();
+  if (b.dataset.tab === "watch") loadWatch();
+  if (b.dataset.tab === "reports") loadReport();
+});
+
+// ---------- input limits
+const clean = (id, re, max) => $(id).addEventListener("input", e => e.target.value = e.target.value.replace(re, "").slice(0, max));
+clean("m_card", /\D/g, 16);
+clean("h_card", /\D/g, 16);
+clean("m_merchant", /[^A-Za-z0-9]/g, 15);
+clean("m_country", /[^A-Za-z ]/g, 40);
+
+const WATCH_RULES = {
+  CARD:     { re: /\D/g,            max: 16, hint: "(exactly 16 digits)",        ph: "16 digits" },
+  MERCHANT: { re: /[^A-Za-z0-9]/g,  max: 15, hint: "(3-15 letters/digits)",      ph: "e.g. SHADY1" },
+  ACCOUNT:  { re: /[^A-Za-z0-9]/g,  max: 11, hint: "(ACC + 4-8 digits)",         ph: "e.g. ACC1001" },
+};
+$("w_kind").addEventListener("change", () => {
+  const rule = WATCH_RULES[$("w_kind").value];
+  $("w_value").value = "";
+  $("w_value").disabled = !rule;
+  $("w_hint").textContent = rule ? rule.hint : "(select a type first)";
+  $("w_value").placeholder = rule ? rule.ph : "";
+  $("w_value").maxLength = rule ? rule.max : 524288;
+  $("w_value").inputMode = $("w_kind").value === "CARD" ? "numeric" : "text";
+});
+$("w_value").addEventListener("input", e => {
+  const rule = WATCH_RULES[$("w_kind").value];
+  if (rule) e.target.value = e.target.value.replace(rule.re, "").slice(0, rule.max);
+});
+
+// ---------- merchant
+function clearForm() {
+  ["m_card","m_amount","m_merchant","m_location","m_country"].forEach(i => $(i).value = "");
+  $("m_type").value = "";
+}
+async function submitTxn() {
+  const box = $("m_result");
+  try {
+    const r = await api("/api/transaction", "POST", {
+      card_number: $("m_card").value, amount: $("m_amount").value, merchant_id: $("m_merchant").value,
+      location: $("m_location").value, country: $("m_country").value, txn_type: $("m_type").value });
+    const cls = r.decision === "APPROVE" ? "ok" : r.decision === "DECLINE" ? "err" : "warn";
+    box.innerHTML = `<div class="msg ${cls}"><b>Decision: ${tag(r.decision)}</b><br>Risk score: ${r.risk_score}/100` +
+      (r.reasons.length ? "<br>Reasons: " + r.reasons.map(esc).join("; ") : "") + `</div>`;
+    clearForm();
+  } catch (e) { box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+
+// ---------- analyst
+async function loadAlerts() {
+  const rows = await api("/api/alerts");
+  $("alerttable").innerHTML = "<tr><th>ID</th><th>Card</th><th>Amount</th><th>Location</th><th>Risk</th><th>Status</th><th></th></tr>" +
+    (rows.length ? rows.map(a => `<tr><td>${a.id}</td><td>${a.card_number}</td><td>${a.amount}</td><td>${esc(a.location)}</td>
+      <td>${a.risk_score}</td><td>${tag(a.status)}</td><td><button class="btn" style="margin:0" onclick="openCase(${a.id})">Review</button></td></tr>`).join("")
+      : "<tr><td colspan=7>No cases yet.</td></tr>");
+}
+async function openCase(id) {
+  const d = await api("/api/alerts/" + id);
+  const t = d.transaction;
+  $("casebox").classList.remove("hidden");
+  $("casebox").innerHTML = `<h3>Case #${id} ${tag(d.alert.status)}</h3>
+    <p><b>Card:</b> ${t.card_number} &nbsp; <b>Amount:</b> Rs.${t.amount} &nbsp; <b>Merchant:</b> ${esc(t.merchant_id)}
+    &nbsp; <b>Location:</b> ${esc(t.location)}, ${esc(t.country)} &nbsp; <b>Type:</b> ${t.txn_type}<br>
+    <b>Risk score:</b> ${t.risk_score} &nbsp; <b>System decision:</b> ${tag(t.decision)}<br>
+    <b>Reasons:</b> ${esc(t.reasons)}</p>
+    <b>Recent history of this card</b>
+    <table><tr><th>Time</th><th>Amount</th><th>Location</th><th>Type</th></tr>` +
+    (d.history.length ? d.history.map(h => `<tr><td>${h.created}</td><td>${h.amount}</td><td>${esc(h.location)}</td><td>${h.txn_type}</td></tr>`).join("")
+      : "<tr><td colspan=4>No earlier transactions.</td></tr>") + `</table>` +
+    (d.alert.status === "PENDING" ? `<button class="btn red" onclick="decide(${id},'CONFIRMED_FRAUD')">Confirm Fraud</button>
+    <button class="btn green" onclick="decide(${id},'FALSE_POSITIVE')">False Positive</button>` : "");
+}
+async function decide(id, decision) {
+  try { await api(`/api/alerts/${id}/decision`, "POST", { decision }); } catch (e) { alert(e.message); }
+  loadAlerts(); openCase(id);
+}
+
+// ---------- cardholder
+async function loadNotifs() {
+  const card = $("h_card").value.trim();
+  const rows = await api("/api/notifications?card=" + encodeURIComponent(card));
+  $("h_list").innerHTML = rows.length ? rows.map(n => `<div class="msg warn"><b>${esc(n.created)}</b><br>${esc(n.message)}<br>` +
+    (n.response ? `Your response: ${tag(n.response)}` :
+      `<button class="btn green" onclick="respond(${n.id},'GENUINE')">Genuine</button>
+       <button class="btn red" onclick="respond(${n.id},'NOT_GENUINE')">Not Genuine</button>`) + `</div>`).join("")
+    : `<div class="msg ok">No alerts for this card.</div>`;
+}
+async function respond(id, response) {
+  try {
+    const r = await api(`/api/notifications/${id}/respond`, "POST", { response });
+    if (r.card_blocked) alert("Thank you. A block-card request was sent to the bank. Your card is now BLOCKED.");
+  } catch (e) { alert(e.message); }
+  loadNotifs();
+}
+
+// ---------- watchlist
+async function loadWatch() {
+  const rows = await api("/api/watchlist");
+  $("watchtable").innerHTML = "<tr><th>Type</th><th>Value</th><th>Reason</th><th>Added</th><th></th></tr>" +
+    (rows.length ? rows.map(w => `<tr><td>${esc(w.kind)}</td><td>${esc(w.value)}</td><td>${esc(w.reason)}</td><td>${w.created}</td>
+      <td><button class="btn red" style="margin:0" onclick="removeWatch(${w.id})">Remove</button></td></tr>`).join("")
+      : "<tr><td colspan=5>Watchlist is empty.</td></tr>");
+}
+async function addWatch() {
+  try {
+    await api("/api/watchlist", "POST", { kind: $("w_kind").value, value: $("w_value").value, reason: $("w_reason").value });
+    ["w_value","w_reason"].forEach(i => $(i).value = ""); $("w_kind").value = "";
+    $("w_kind").dispatchEvent(new Event("change"));
+    $("w_msg").innerHTML = `<div class="msg ok">Added to watchlist.</div>`;
+  } catch (e) { $("w_msg").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+  loadWatch();
+}
+async function removeWatch(id) { await api(`/api/watchlist/${id}/delete`, "POST", {}); loadWatch(); }
+
+// ---------- analysis
+async function loadReport() {
+  const r = await api("/api/report");
+  const s = (n, v) => `<div class="stat"><b>${v}</b>${n}</div>`;
+  $("stats").innerHTML = s("Total transactions", r.total_transactions) + s("Approved transactions", r.approved) +
+    s("Declined transactions", r.declined) + s("Suspicious transactions", r.suspicious) +
+    s("Confirmed fraud cases", r.confirmed_fraud) + s("Total suspicious amount (Rs.)", r.suspicious_amount);
+  $("stats2").innerHTML = s("Pending review", r.pending) + s("False positives", r.false_positives) +
+    s("Fraud amount prevented (Rs.)", r.amount_prevented);
+  $("txntable").innerHTML = "<tr><th>ID</th><th>Time</th><th>Card</th><th>Amount</th><th>Location</th><th>Country</th><th>Risk</th><th>Decision</th></tr>" +
+    r.transactions.map(t => `<tr><td>${t.id}</td><td>${t.created}</td><td>${t.card_number}</td><td>${t.amount}</td>
+    <td>${esc(t.location)}</td><td>${esc(t.country)}</td><td>${t.risk_score}</td><td>${tag(t.decision)}</td></tr>`).join("");
+}
+
+// ---------- start: restore a login from this browser tab if the server still knows it
+(async () => {
+  const saved = store.get();
+  if (!saved) return;
+  session = saved;
+  try { await api("/api/me"); enterApp(saved); } catch (e) { showLogin(); }
+})();
+</script>
+</body>
+</html>
