@@ -15,8 +15,8 @@ from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE, "fraud.db")
-PORT = 8000
-ADMIN_PASSWORD = "admin@123"  # predefined admin password - change it here
+PORT = int(os.environ.get("PORT", "8000"))
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin@123")
 HOME_COUNTRY = "India"
 INTERNATIONAL_LIMIT = 20000  # international transactions above this amount are flagged
 
@@ -464,4 +464,4 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     init_db()
     print(f"Fraud Detection System running at http://localhost:{PORT}  (Ctrl+C to stop)")
-    ThreadingHTTPServer(("", PORT), Handler).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
